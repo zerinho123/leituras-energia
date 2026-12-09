@@ -62,20 +62,34 @@ Nos medidores Eletra Cronos, ler só o bloco de kWh do display (ignorar o prefix
 
 | Mês | Fonte | Situação |
 |-----|-------|----------|
-| nov/2025 | fotos | 18 de 19 aptos (falta o 17) |
-| dez/2025 | — | **sem dados** |
-| jan/2026 | fotos | 18 de 19 aptos (falta o 17) |
-| fev/2026 | fotos | 18 de 19 aptos (falta o 17) |
+| nov/2025 | fotos | 18 de 19 aptos (falta o 17, sem foto) |
+| dez/2025 | fotos | 18 de 19 aptos (falta o 17, sem foto) |
+| jan/2026 | fotos | 18 de 19 aptos (falta o 17, sem foto) |
+| fev/2026 | fotos | 18 de 19 aptos (falta o 17, sem foto) |
 | mar/2026 | — | **sem dados** |
 | abr/2026 | fotos | 16 de 19 aptos (3 leituras descartadas — ver abaixo) |
-| mai/2026 | fotos | fechado |
-| jun/2026 | fotos + planilha | fechado |
-| jul/2026 | fotos + planilha | fechado |
+| mai/2026 | fotos | completo |
+| jun/2026 | fotos + planilha | completo |
+| jul/2026 | fotos + planilha | completo |
 | ago/2026 | — | **sem dados** |
-| set/2026 | fotos + planilha | fechado |
-| out/2026 | fotos + planilha | fechado |
-| nov/2026 | — | **sem dados, nem fotos** |
-| dez/2026 | — | mês aberto, aguardando as leituras no app |
+| set/2026 | fotos + planilha | completo (cobre julho→setembro) |
+| out/2026 | planilha | completo |
+| nov/2026 | — | **sem dados, nem fotos** — buscar no WhatsApp ou no Drive |
+| dez/2026 | — | mês aberto, aguardando as leituras |
+
+### Como o ano de cada leitura é definido
+
+Pelo **nome da pasta**: `2025/...` é 2025, `2026/...` é 2026. Os arquivos dentro estão
+nomeados por apartamento (`1.jpg`, `2.jpg`…), sem data no nome.
+
+A ordem também se confere pelos próprios medidores: em todos os 19 apartamentos a
+leitura só sobe. Fevereiro/2026 (3.407 no apto 1) fica entre janeiro/2026 (3.348) e
+abril/2026 (~3.580). Se aquele fevereiro fosse de 2025, teria de ser menor que
+novembro/2025 (3.081) — e o medidor não anda para trás.
+
+O intervalo entre leituras também bate: meses seguidos dão mediana de ~70–95 kWh e os
+pares com um mês faltando no meio (fev→abr, jul→set) dão ~165–175 kWh, o dobro.
+
 
 ### Leituras descartadas (aba `Conferir` da planilha)
 
