@@ -62,6 +62,7 @@ def main() -> None:
     meses = dados["meses"]
 
     anterior = {a: meses[MES_REFERENCIA][str(a)] for a in aptos}
+    tarifa_txt = f"{tarifa:.2f}".replace(".", ",")
 
     if ENTREGA.exists():
         shutil.rmtree(ENTREGA)
@@ -126,7 +127,7 @@ def main() -> None:
     linhas = [
         f"# Mensagens para os grupos — {MES_COBRANCA}",
         "",
-        f"Tarifa: R$ {tarifa:.2f} por kWh  ·  base: leitura de {nome_mes(MES_REFERENCIA)}",
+        f"Tarifa: R$ {tarifa_txt} por kWh  ·  base: leitura de {nome_mes(MES_REFERENCIA)}",
         "",
         "> A última leitura lançada é de **outubro**. Não existe leitura de novembro,",
         "> então o consumo de amanhã vem **acumulado de dois meses**.",
@@ -210,7 +211,7 @@ def main() -> None:
   tr:nth-child(even) td {{ background: #faf8f3; }}
   .apto {{ font-weight: 700; font-size: 13px; width: 44px; }}
   .serial {{ font-size: 10px; color: #55524a; font-variant-numeric: tabular-nums; width: 92px; }}
-  .num {{ text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; width: 74px; }}
+  .num {{ text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; width: 92px; white-space: nowrap; }}
   .escrever {{ width: 84px; border-left: 1px solid #d8d3c6; }}
   th.num, th.escrever {{ text-align: right; }}
   tfoot td {{ border-top: 2px solid #16150f; border-bottom: 0; font-weight: 700; padding-top: 9px; }}
@@ -225,10 +226,10 @@ def main() -> None:
 <header>
   <h1>Ficha de campo — leitura de {MES_COBRANCA} de {date.today().year}</h1>
   <div class="sub">
-    Última leitura lançada: <b>{nome_mes(MES_REFERENCIA)}</b> · tarifa R$ {tarifa:.2f}/kWh ·
+    Última leitura lançada: <b>{nome_mes(MES_REFERENCIA)}</b> · tarifa R$ {tarifa_txt}/kWh ·
     {len(aptos)} apartamentos
   </div>
-  <div class="regra">Consumo = atual − anterior &nbsp;·&nbsp; Valor = consumo × {tarifa:.2f}</div>
+  <div class="regra">Consumo = atual − anterior &nbsp;·&nbsp; Valor = consumo × {tarifa_txt}</div>
 </header>
 
 <table>
@@ -248,7 +249,7 @@ def main() -> None:
   <tfoot>
     <tr>
       <td colspan="2">TOTAL</td>
-      <td class="num">{num(total_anterior)}</td>
+      <td class="num"></td>
       <td class="escrever"></td>
       <td class="escrever"></td>
       <td class="escrever"></td>
@@ -286,7 +287,7 @@ regra de cálculo, mapa dos medidores, leitura de base e o estado de cada mês.
 
 ```
 consumo (kWh) = leitura atual − leitura anterior
-valor (R$)    = consumo × {tarifa:.2f}
+valor (R$)    = consumo × {tarifa_txt}
 ```
 
 Arredondar o valor em 2 casas. Não existe outra tarifa nem taxa.
@@ -364,7 +365,7 @@ Pasta com tudo para a leitura de amanhã e para passar para a outra IA.
 
 1. Abra `1-ficha-de-campo.html` (ou o app: https://zerinho123.github.io/leituras-energia/).
 2. Anote a leitura de cada um dos 19 apartamentos.
-3. O consumo e o valor saem de: **(atual − anterior) × {tarifa:.2f}**.
+3. O consumo e o valor saem de: **(atual − anterior) × {tarifa_txt}**.
 4. As 19 mensagens para os grupos estão em `3-mensagens-whatsapp.md`.
 
 A **anterior** de cada apartamento é a de {nome_mes(MES_REFERENCIA)} e está na
