@@ -92,6 +92,18 @@ aba **Conferir**, com o valor provável e a foto para checar:
 Apto 17 (ELO mecânico) não aparece nas fotos de nov/2025, jan/2026 e fev/2026 — o
 medidor só entra a partir de abril/2026.
 
+## Ferramentas de manutenção
+
+```bash
+# refaz assets/seed.js e dados/historico.json a partir das extrações das fotos
+node tools/build_dados.mjs pasta/com/os/json
+
+# refaz a planilha a partir de dados/historico.json
+python tools/gerar_planilha.py
+```
+
+As leituras descartadas ficam em `dados/duvidosos.json` — para reincluir uma, apague
+a entrada e rode os dois comandos acima.
 
 ## Estrutura
 
