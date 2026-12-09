@@ -1,0 +1,13 @@
+# nada de sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ferramentas locais
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+
+# extrações temporárias de fotos
+_extracted/
