@@ -1,0 +1,26 @@
+[
+  {
+    "mes": "2026-04",
+    "apto": 1,
+    "lido": 358,
+    "provavel": 3580,
+    "motivo": "Display fotografado como 03958, mas 358 seria menor que a leitura de fev/2026 (3407). 3580 encaixa entre fev (3407) e mai (3635).",
+    "arquivo": "2026/abril/1.jpeg"
+  },
+  {
+    "mes": "2026-04",
+    "apto": 3,
+    "lido": 416,
+    "provavel": 1616,
+    "motivo": "Foto desfocada, lido 416; seria menor que fev/2026 (1476). Provável 1616, entre fev (1476) e mai (1678).",
+    "arquivo": "2026/abril/3.jpeg"
+  },
+  {
+    "mes": "2026-04",
+    "apto": 20,
+    "lido": 7199,
+    "provavel": 719,
+    "motivo": "Lido 7199, mas mai/2026 marca 848. 719 encaixa entre fev (625) e mai (848): provável dígito fantasma no display.",
+    "arquivo": "2026/abril/20.jpeg"
+  }
+]

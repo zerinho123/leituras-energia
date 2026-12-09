@@ -16,7 +16,6 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.table import Table, TableStyleInfo
 
 RAIZ = Path(__file__).resolve().parent.parent
 ENTRADA = RAIZ / "dados" / "historico.json"
@@ -32,13 +31,11 @@ INK_SUAVE = "55524A"
 LINHA = "E2DED2"
 ZEBRA = "FAF8F3"
 DESTAQUE = "E8F0EA"
-VERDE = "1F6F43"
 VERMELHO = "A3271A"
 AMBAR = "FDF3D7"
 
 MOEDA = 'R$ #,##0.00'
 NUMERO = "#,##0"
-NUMERO_DEC = "#,##0.00"
 
 fina = Side(style="thin", color=LINHA)
 BORDA = Border(left=fina, right=fina, top=fina, bottom=fina)
@@ -54,7 +51,17 @@ def nome_curto(chave: str) -> str:
     return f"{MESES_PT[int(mes) - 1][:3]}/{ano}"
 
 
-def titulo(ws, texto: str, subtitulo: str, largura: int):
+def chave_de(d: date) -> str:
+    return d.strftime("%Y-%m")
+
+
+def somar_mes(chave: str, delta: int) -> str:
+    ano, mes = map(int, chave.split("-"))
+    total = ano * 12 + (mes - 1) + delta
+    return f"{total // 12:04d}-{total % 12 + 1:02d}"
+
+
+def titulo(ws, texto: str, subtitulo: str):
     ws["A1"] = texto
     ws["A1"].font = Font(name="Calibri", size=16, bold=True, color=INK)
     ws["A1"].alignment = Alignment(vertical="center")
@@ -64,12 +71,8 @@ def titulo(ws, texto: str, subtitulo: str, largura: int):
     ws["A2"].font = Font(name="Calibri", size=10, color=INK_SUAVE)
     ws.row_dimensions[2].height = 16
 
-    for col in range(1, largura + 1):
-        ws.column_dimensions[get_column_letter(col)].width = 14
-
 
 def cabecalho(ws, linha: int, colunas: list[tuple[str, int, str]]):
-    """colunas: (título, largura, alinhamento)"""
     for i, (texto, largura, alinhamento) in enumerate(colunas, start=1):
         c = ws.cell(row=linha, column=i, value=texto)
         c.font = Font(name="Calibri", size=9, bold=True, color="FFFFFF")
@@ -77,25 +80,6 @@ def cabecalho(ws, linha: int, colunas: list[tuple[str, int, str]]):
         c.alignment = Alignment(horizontal=alinhamento, vertical="center")
         c.border = BORDA
         ws.column_dimensions[get_column_letter(i)].width = largura
-    ws.row_dimensions[linha].height = 24
-
-
-def total_linha(ws, linha: int, rotulo: str, kwh: float, reais: float, n: int, largura: int):
-    ws.cell(row=linha, column=1, value=rotulo)
-    ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=3)
-    ws.cell(row=linha, column=4, value=kwh)
-    ws.cell(row=linha, column=5, value=reais)
-
-    for col in range(1, largura + 1):
-        c = ws.cell(row=linha, column=col)
-        c.font = Font(name="Calibri", size=11, bold=True, color=INK)
-        c.fill = PatternFill("solid", fgColor=DESTAQUE)
-        c.border = BORDA
-        c.alignment = Alignment(
-            horizontal="left" if col <= 3 else "right", vertical="center"
-        )
-    ws.cell(row=linha, column=4).number_format = NUMERO
-    ws.cell(row=linha, column=5).number_format = MOEDA
     ws.row_dimensions[linha].height = 24
 
 
@@ -108,6 +92,49 @@ def main() -> None:
     meses: dict[str, dict[str, int]] = dados["meses"]
 
     chaves = sorted(meses.keys())
+    if not chaves:
+        raise SystemExit("Sem dados em dados/historico.json")
+
+    ultimo = chaves[-1]
+    hoje = chave_de(date.today())
+
+    # meses em aberto: do mês seguinte ao último lançado até o mês corrente
+    abertos: list[str] = []
+    m = somar_mes(ultimo, 1)
+    while m <= hoje:
+        abertos.append(m)
+        m = somar_mes(m, 1)
+    if ultimo == hoje:
+        abertos = []
+
+    # meses sem dado dentro do período já coberto
+    lacunas: list[str] = []
+    m = somar_mes(chaves[0], 1)
+    while m < ultimo:
+        if m not in meses:
+            lacunas.append(m)
+        m = somar_mes(m, 1)
+
+    todos = chaves + abertos
+
+    def anterior_de(chave: str, apto: int):
+        """Última leitura conhecida antes do mês informado."""
+        m = somar_mes(chave, -1)
+        while m >= chaves[0]:
+            v = meses.get(m, {}).get(str(apto))
+            if v is not None:
+                return v
+            m = somar_mes(m, -1)
+        return None
+
+    def base_de(chave: str):
+        """Mês usado como base de comparação (o último com leitura antes de chave)."""
+        m = somar_mes(chave, -1)
+        while m >= chaves[0]:
+            if meses.get(m):
+                return m
+            m = somar_mes(m, -1)
+        return None
 
     wb = Workbook()
 
@@ -121,112 +148,126 @@ def main() -> None:
     titulo(
         ws,
         "Leituras de Energia — fechamento por mês",
-        f"Tarifa aplicada: R$ {tarifa:.2f} por kWh  ·  "
-        f"consumo = leitura atual − leitura anterior  ·  "
+        f"Tarifa R$ {tarifa:.2f}/kWh  ·  consumo = leitura atual − leitura anterior  ·  "
         f"gerado em {date.today().strftime('%d/%m/%Y')}",
-        6,
     )
 
     linha = 4
     cabecalho(ws, linha, [
-        ("Mês", 22, "left"),
-        ("Aptos lidos", 12, "center"),
+        ("Mês", 24, "left"),
+        ("Aptos", 9, "center"),
         ("Consumo (kWh)", 15, "right"),
         ("Valor (R$)", 15, "right"),
-        ("R$/kWh", 10, "right"),
-        ("Observação", 52, "left"),
+        ("Situação", 46, "left"),
     ])
 
     linha += 1
-    totais_gerais = [0, 0.0, 0.0]
-    cobertura: list[str] = []
+    total_kwh = 0
+    total_reais = 0.0
 
-    for i, chave in enumerate(chaves):
-        leituras = meses[chave]
+    for i, chave in enumerate(todos):
+        leituras = meses.get(chave, {})
         n = len(leituras)
-
-        anterior_chave = None
-        idx = chaves.index(chave)
-        if idx > 0:
-            anterior_chave = chaves[idx - 1]
 
         kwh = 0
         reais = 0.0
         contados = 0
         for a in aptos:
-            valor = leituras.get(str(a))
-            anterior = meses[anterior_chave].get(str(a)) if anterior_chave else None
-            if valor is not None and anterior is not None:
-                consumo = valor - anterior
+            atual = leituras.get(str(a))
+            anterior = anterior_de(chave, a)
+            if atual is not None and anterior is not None:
+                consumo = atual - anterior
                 kwh += consumo
                 reais += consumo * tarifa
                 contados += 1
 
-        if contados == 0:
-            obs = "Sem mês anterior para comparar (primeira leitura registrada)."
+        if n == 0:
+            situacao = "Em aberto — nenhuma leitura lançada ainda"
+            nivel = AMBAR
+        elif contados == 0:
+            situacao = "Primeira leitura registrada (sem base anterior)"
+            nivel = None
         elif n < len(aptos):
-            obs = f"Faltam {len(aptos) - n} apartamento(s) nesta leitura."
-            cobertura.append(chave)
+            situacao = f"Parcial — faltam {len(aptos) - n} apartamento(s)"
+            nivel = AMBAR
         else:
-            obs = "Mês completo."
-            if anterior_chave and len(meses[anterior_chave]) < len(aptos):
-                obs = "Mês completo (base anterior incompleta)."
+            situacao = "Fechado"
+            nivel = None
 
-        valores = [nome_mes(chave), n, kwh if contados else None,
-                   reais if contados else None, tarifa, obs]
+        base = base_de(chave)
+        if contados and base and base != somar_mes(chave, -1):
+            meses_de_gap = 0
+            m = somar_mes(chave, -1)
+            while m > base:
+                meses_de_gap += 1
+                m = somar_mes(m, -1)
+            situacao += f" · acumula {meses_de_gap + 1} meses desde {nome_curto(base)}"
+
+        valores = [
+            nome_mes(chave),
+            n if n else "—",
+            kwh if contados else "—",
+            reais if contados else "—",
+            situacao,
+        ]
 
         for col, v in enumerate(valores, start=1):
             c = ws.cell(row=linha, column=col, value=v)
             c.border = BORDA
             c.font = Font(name="Calibri", size=10, color=INK)
             c.alignment = Alignment(
-                horizontal=["left", "center", "right", "right", "right", "left"][col - 1],
+                horizontal=["left", "center", "right", "right", "left"][col - 1],
                 vertical="center",
             )
-            if i % 2 == 1:
+            if i % 2 == 1 and not nivel:
                 c.fill = PatternFill("solid", fgColor=ZEBRA)
+            if nivel and col == 5:
+                c.fill = PatternFill("solid", fgColor=nivel)
 
         ws.cell(row=linha, column=3).number_format = NUMERO
         ws.cell(row=linha, column=4).number_format = MOEDA
-        ws.cell(row=linha, column=5).number_format = MOEDA
         ws.row_dimensions[linha].height = 20
 
-        totais_gerais[0] += kwh if contados else 0
-        totais_gerais[1] += reais if contados else 0
-        totais_gerais[2] += n
+        total_kwh += kwh if contados else 0
+        total_reais += reais if contados else 0
         linha += 1
 
-    total_linha(ws, linha, "TOTAL", totais_gerais[0], totais_gerais[1],
-                int(totais_gerais[2]), 6)
+    # total
+    ws.cell(row=linha, column=1, value="TOTAL no período")
+    ws.cell(row=linha, column=3, value=total_kwh)
+    ws.cell(row=linha, column=4, value=total_reais)
+    for col in range(1, 6):
+        c = ws.cell(row=linha, column=col)
+        c.font = Font(name="Calibri", size=11, bold=True, color=INK)
+        c.fill = PatternFill("solid", fgColor=DESTAQUE)
+        c.border = BORDA
+        c.alignment = Alignment(horizontal="left" if col == 1 else "right",
+                                vertical="center")
+    ws.cell(row=linha, column=3).number_format = NUMERO
+    ws.cell(row=linha, column=4).number_format = MOEDA
+    ws.row_dimensions[linha].height = 24
 
     linha += 2
-    ws.cell(row=linha, column=1, value="Meses sem nenhum dado no arquivo").font = Font(
-        name="Calibri", size=10, bold=True, color=VERMELHO
-    )
-    linha += 1
+    notas = [
+        f"Período coberto: {nome_mes(chaves[0])} a {nome_mes(todos[-1])}.",
+        f"Meses com leitura lançada: {len(chaves)}.",
+    ]
+    if lacunas:
+        notas.append("Meses sem nenhuma leitura no arquivo: " +
+                     ", ".join(nome_mes(x) for x in lacunas) + ".")
+    if abertos:
+        notas.append("Meses aguardando leitura: " +
+                     ", ".join(nome_mes(x) for x in abertos) + ".")
+    notas.append("O consumo de um mês usa sempre a última leitura conhecida anterior, "
+                 "então meses sem lançamento acumulam no mês seguinte.")
 
-    faltantes = []
-    ano_ini, mes_ini = map(int, chaves[0].split("-"))
-    ano_fim, mes_fim = map(int, chaves[-1].split("-"))
-    cursor = date(ano_ini, mes_ini, 1)
-    fim = date(ano_fim, mes_fim, 1)
-    while cursor <= fim:
-        chave = cursor.strftime("%Y-%m")
-        if chave not in meses:
-            faltantes.append(nome_mes(chave))
-        mes = cursor.month + 1
-        ano = cursor.year + (1 if mes > 12 else 0)
-        cursor = date(ano, 1 if mes > 12 else mes, 1)
-
-    if not faltantes:
-        ws.cell(row=linha, column=1, value="Nenhum — todos os meses do período têm leitura.")
-    else:
-        for f in faltantes:
-            c = ws.cell(row=linha, column=1, value="• " + f)
-            c.fill = PatternFill("solid", fgColor="FBECEB")
-            c.font = Font(name="Calibri", size=10, color=VERMELHO)
-            ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=6)
-            linha += 1
+    for n in notas:
+        c = ws.cell(row=linha, column=1, value=n)
+        c.font = Font(name="Calibri", size=9, color=INK_SUAVE)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=5)
+        ws.row_dimensions[linha].height = 28
+        linha += 1
 
     ws.freeze_panes = "A5"
 
@@ -238,13 +279,12 @@ def main() -> None:
     titulo(
         hw,
         "Leituras registradas no display, por apartamento",
-        "Cada célula é o número lido no medidor no mês. Célula vazia = mês não lançado.",
-        3 + len(chaves),
+        "Cada célula é o número lido no medidor. Célula vazia = mês não lançado.",
     )
 
     linha = 4
-    colunas = [("Apto", 8, "center"), ("Serial", 13, "left")]
-    for chave in chaves:
+    colunas = [("Apto", 7, "center"), ("Serial", 13, "left")]
+    for chave in todos:
         colunas.append((nome_curto(chave), 10, "center"))
     cabecalho(hw, linha, colunas)
 
@@ -257,18 +297,22 @@ def main() -> None:
         s = hw.cell(row=linha, column=2, value=seriais.get(str(a), ""))
         s.font = Font(name="Calibri", size=9, color=INK_SUAVE)
 
-        for j, chave in enumerate(chaves, start=3):
-            v = meses[chave].get(str(a))
+        for j, chave in enumerate(todos, start=3):
+            v = meses.get(chave, {}).get(str(a))
             cc = hw.cell(row=linha, column=j, value=v)
             cc.number_format = NUMERO
             cc.alignment = Alignment(horizontal="right")
             if v is None:
-                cc.fill = PatternFill("solid", fgColor="FBECEB")
+                cc.fill = PatternFill(
+                    "solid",
+                    fgColor="FDF3D7" if chave in abertos else "FBECEB",
+                )
 
         for col in range(1, len(colunas) + 1):
-            hw.cell(row=linha, column=col).border = BORDA
-            if i % 2 == 1 and hw.cell(row=linha, column=col).fill.fgColor.rgb in (None, "00000000"):
-                hw.cell(row=linha, column=col).fill = PatternFill("solid", fgColor=ZEBRA)
+            cc = hw.cell(row=linha, column=col)
+            cc.border = BORDA
+            if i % 2 == 1 and cc.fill.fgColor.rgb in (None, "00000000"):
+                cc.fill = PatternFill("solid", fgColor=ZEBRA)
         hw.row_dimensions[linha].height = 18
         linha += 1
 
@@ -282,16 +326,16 @@ def main() -> None:
     titulo(
         cw,
         "Consumo em kWh por apartamento",
-        f"Consumo = leitura do mês − leitura do mês anterior  ·  valor = kWh × R$ {tarifa:.2f}",
-        3 + len(chaves),
+        f"consumo = leitura do mês − última leitura conhecida  ·  valor = kWh × R$ {tarifa:.2f}",
     )
 
     linha = 4
-    colunas = [("Apto", 8, "center"), ("Serial", 13, "left")]
+    colunas = [("Apto", 7, "center"), ("Serial", 13, "left")]
     for chave in chaves:
         colunas.append((nome_curto(chave), 10, "center"))
     cabecalho(cw, linha, colunas)
 
+    primeira_linha_dados = 5
     linha += 1
     for i, a in enumerate(aptos):
         c = cw.cell(row=linha, column=1, value=a)
@@ -302,12 +346,9 @@ def main() -> None:
         s.font = Font(name="Calibri", size=9, color=INK_SUAVE)
 
         for j, chave in enumerate(chaves, start=3):
-            idx = chaves.index(chave)
             atual = meses[chave].get(str(a))
-            anterior = meses[chaves[idx - 1]].get(str(a)) if idx > 0 else None
-            valor = None
-            if atual is not None and anterior is not None:
-                valor = atual - anterior
+            anterior = anterior_de(chave, a)
+            valor = atual - anterior if atual is not None and anterior is not None else None
 
             cc = cw.cell(row=linha, column=j, value=valor)
             cc.number_format = NUMERO
@@ -317,48 +358,43 @@ def main() -> None:
                 cc.fill = PatternFill("solid", fgColor="FBECEB")
 
         for col in range(1, len(colunas) + 1):
-            cw.cell(row=linha, column=col).border = BORDA
-            if i % 2 == 1 and cw.cell(row=linha, column=col).fill.fgColor.rgb in (None, "00000000"):
-                cw.cell(row=linha, column=col).fill = PatternFill("solid", fgColor=ZEBRA)
+            cc = cw.cell(row=linha, column=col)
+            cc.border = BORDA
+            if i % 2 == 1 and cc.fill.fgColor.rgb in (None, "00000000"):
+                cc.fill = PatternFill("solid", fgColor=ZEBRA)
         cw.row_dimensions[linha].height = 18
         linha += 1
 
-    # linha de total
-    linha_total = linha
-    cw.cell(row=linha_total, column=1, value="TOTAL")
-    cw.merge_cells(start_row=linha_total, start_column=1, end_row=linha_total, end_column=2)
+    ultima_linha_dados = linha - 1
+    cw.cell(row=linha, column=1, value="TOTAL")
+    cw.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=2)
     for j in range(3, len(colunas) + 1):
         col = get_column_letter(j)
-        primeiro = 5
-        ultimo = linha_total - 1
-        cw.cell(row=linha_total, column=j,
-                value=f"=SUM({col}{primeiro}:{col}{ultimo})").number_format = NUMERO
+        cw.cell(row=linha, column=j,
+                value=f"=SUM({col}{primeira_linha_dados}:{col}{ultima_linha_dados})"
+                ).number_format = NUMERO
     for col in range(1, len(colunas) + 1):
-        c = cw.cell(row=linha_total, column=col)
+        c = cw.cell(row=linha, column=col)
         c.font = Font(name="Calibri", size=10, bold=True, color=INK)
         c.fill = PatternFill("solid", fgColor=DESTAQUE)
         c.border = BORDA
         c.alignment = Alignment(horizontal="right")
-    cw.row_dimensions[linha_total].height = 22
+    cw.row_dimensions[linha].height = 22
     cw.freeze_panes = "C5"
 
     # ============================================================
     # Uma aba por mês
     # ============================================================
-    for idx, chave in enumerate(chaves):
-        leituras = meses[chave]
-        if not leituras:
-            continue
+    for chave in todos:
+        leituras = meses.get(chave, {})
 
-        ant = chaves[idx - 1] if idx > 0 else None
         mw = wb.create_sheet(chave.replace("-", " ")[:31])
         mw.sheet_view.showGridLines = False
 
         titulo(
             mw,
             f"Leituras — {nome_mes(chave)}",
-            f"Consumo = leitura atual − leitura anterior  ·  valor = kWh × R$ {tarifa:.2f}",
-            7,
+            f"consumo = leitura atual − leitura anterior  ·  valor = kWh × R$ {tarifa:.2f}",
         )
 
         linha = 4
@@ -369,7 +405,7 @@ def main() -> None:
             ("Atual", 11, "right"),
             ("Consumo (kWh)", 14, "right"),
             ("Valor (R$)", 13, "right"),
-            ("Status", 22, "left"),
+            ("Situação", 26, "left"),
         ])
 
         linha += 1
@@ -379,23 +415,31 @@ def main() -> None:
 
         for i, a in enumerate(aptos):
             atual = leituras.get(str(a))
-            anterior = meses[ant].get(str(a)) if ant else None
+            anterior = anterior_de(chave, a)
             consumo = atual - anterior if atual is not None and anterior is not None else None
             valor = consumo * tarifa if consumo is not None else None
 
-            if atual is None:
-                status = "Não lido"
-            elif anterior is None:
-                status = "Sem leitura anterior"
-            elif consumo is not None and consumo < 0:
-                status = "Leitura menor que a anterior"
-            else:
-                status = "OK"
-                soma_kwh += consumo
-                soma_reais += valor
-                n += 1
+            base = ""
+            if anterior is not None:
+                mm = somar_mes(chave, -1)
+                while mm >= chaves[0] and meses.get(mm, {}).get(str(a)) is None:
+                    mm = somar_mes(mm, -1)
+                base = f" (base {nome_curto(mm)})" if mm != chave and mm in meses and chave in abertos else ""
 
-            valores = [a, seriais.get(str(a), ""), anterior, atual, consumo, valor, status]
+            if atual is None:
+                situacao = "—"
+            elif anterior is None:
+                situacao = "Sem base anterior"
+            elif consumo is not None and consumo < 0:
+                situacao = "Leitura menor que a anterior"
+            else:
+                situacao = ""
+
+            if chave in abertos:
+                situacao = "" if atual is None else situacao
+
+            valores = [a, seriais.get(str(a), ""), anterior, atual, consumo, valor,
+                       (situacao + base).strip()]
             for col, v in enumerate(valores, start=1):
                 c = mw.cell(row=linha, column=col, value=v)
                 c.border = BORDA
@@ -406,7 +450,7 @@ def main() -> None:
                 )
                 if i % 2 == 1:
                     c.fill = PatternFill("solid", fgColor=ZEBRA)
-                if status != "OK" and col == 7:
+                if situacao and col == 7:
                     c.font = Font(name="Calibri", size=10, color=VERMELHO, bold=True)
                     c.fill = PatternFill("solid", fgColor="FBECEB")
 
@@ -415,15 +459,33 @@ def main() -> None:
             mw.cell(row=linha, column=5).number_format = NUMERO
             mw.cell(row=linha, column=6).number_format = MOEDA
             mw.row_dimensions[linha].height = 19
+
+            if consumo is not None:
+                soma_kwh += consumo
+                soma_reais += valor
+                n += 1
             linha += 1
 
-        total_linha(mw, linha, f"TOTAL — {n} de {len(aptos)} apartamentos",
-                    soma_kwh, soma_reais, n, 7)
+        # total
+        mw.cell(row=linha, column=1, value=f"TOTAL — {n} de {len(aptos)} apartamentos")
+        mw.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=3)
+        mw.cell(row=linha, column=4, value=soma_kwh)
+        mw.cell(row=linha, column=5, value=soma_reais)
+        for col in range(1, 8):
+            c = mw.cell(row=linha, column=col)
+            c.font = Font(name="Calibri", size=11, bold=True, color=INK)
+            c.fill = PatternFill("solid", fgColor=DESTAQUE)
+            c.border = BORDA
+            c.alignment = Alignment(horizontal="left" if col <= 3 else "right")
+        mw.cell(row=linha, column=4).number_format = NUMERO
+        mw.cell(row=linha, column=5).number_format = MOEDA
+        mw.row_dimensions[linha].height = 24
 
         linha += 2
-        mw.cell(row=linha, column=1, value=f"Tarifa: R$ {tarifa:.2f}/kWh").font = Font(
-            name="Calibri", size=9, color=INK_SUAVE
-        )
+        nota = f"Tarifa: R$ {tarifa:.2f}/kWh"
+        if chave in abertos:
+            nota += "  ·  Mês em aberto: preencha a coluna Atual com as leituras do display."
+        mw.cell(row=linha, column=1, value=nota).font = Font(name="Calibri", size=9, color=INK_SUAVE)
 
         mw.freeze_panes = "A5"
 
@@ -433,7 +495,7 @@ def main() -> None:
     aw = wb.create_sheet("Apartamentos")
     aw.sheet_view.showGridLines = False
     titulo(aw, "Apartamentos e medidores",
-           "19 unidades. Não existem os apartamentos 15 e 16.", 4)
+           "19 unidades. Não existem os apartamentos 15 e 16.")
 
     cabecalho(aw, 4, [("Apto", 8, "center"), ("Serial", 15, "left"),
                       ("Meses com leitura", 18, "center"), ("Modelo", 28, "left")])
@@ -461,18 +523,72 @@ def main() -> None:
 
     aw.freeze_panes = "A5"
 
-    # largura automática das colunas do Resumo
-    for col, largura in zip("ABCDEF", [22, 12, 15, 15, 10, 52]):
+    # ============================================================
+    # Conferir (leituras descartadas)
+    # ============================================================
+    duvidosos = dados.get("duvidosos") or []
+    if duvidosos:
+        dw = wb.create_sheet("Conferir")
+        dw.sheet_view.showGridLines = False
+        titulo(
+            dw,
+            "Leituras descartadas — conferir na foto",
+            "Estas leituras foram lidas nas fotos mas não entram na conta: "
+            "dariam consumo negativo ou absurdo. Confirme no medidor e corrija no app.",
+        )
+
+        cabecalho(dw, 4, [
+            ("Mês", 16, "left"),
+            ("Apto", 7, "center"),
+            ("Lido", 10, "right"),
+            ("Provável", 11, "right"),
+            ("Arquivo da foto", 26, "left"),
+            ("Por quê", 78, "left"),
+        ])
+
+        for i, d in enumerate(duvidosos):
+            valores = [
+                nome_mes(d.get("mes", "")) if d.get("mes") else "",
+                d.get("apto"),
+                d.get("lido"),
+                d.get("provavel"),
+                d.get("arquivo", ""),
+                d.get("motivo", ""),
+            ]
+            for col, v in enumerate(valores, start=1):
+                c = dw.cell(row=5 + i, column=col, value=v)
+                c.border = BORDA
+                c.font = Font(name="Calibri", size=10, color=INK)
+                c.alignment = Alignment(
+                    horizontal=["left", "center", "right", "right", "left", "left"][col - 1],
+                    vertical="top",
+                    wrap_text=col == 6,
+                )
+                if i % 2 == 1:
+                    c.fill = PatternFill("solid", fgColor=ZEBRA)
+            dw.cell(row=5 + i, column=3).number_format = NUMERO
+            dw.cell(row=5 + i, column=4).number_format = NUMERO
+            dw.row_dimensions[5 + i].height = 44
+
+        dw.freeze_panes = "A5"
+
+    for col, largura in zip("ABCDE", [24, 9, 15, 15, 46]):
         ws.column_dimensions[col].width = largura
 
     SAIDA.parent.mkdir(parents=True, exist_ok=True)
     wb.save(SAIDA)
 
+    def brl(v: float) -> str:
+        return f"R$ {v:,.2f}".replace(",", "§").replace(".", ",").replace("§", ".")
+
     print(f"Planilha gerada: {SAIDA}")
-    print(f"Meses: {len(chaves)}  ·  apartamentos: {len(aptos)}  ·  tarifa: R$ {tarifa:.2f}")
-    print(f"Total do período: {totais_gerais[0]:,.0f} kWh · R$ {totais_gerais[1]:,.2f}".replace(",", "."))
-    if faltantes:
-        print("Meses sem dados:", ", ".join(faltantes))
+    print(f"Meses com dados: {len(chaves)}  ·  meses em aberto: {len(abertos)}  ·  "
+          f"apartamentos: {len(aptos)}  ·  tarifa: R$ {tarifa:.2f}")
+    print(f"Total do período: {brl(total_kwh).replace('R$ ', '')} kWh · {brl(total_reais)}")
+    if lacunas:
+        print("Meses sem dados no arquivo:", ", ".join(nome_mes(x) for x in lacunas))
+    if abertos:
+        print("Meses em aberto:", ", ".join(nome_mes(x) for x in abertos))
 
 
 if __name__ == "__main__":

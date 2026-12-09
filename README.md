@@ -62,20 +62,36 @@ Nos medidores Eletra Cronos, ler só o bloco de kWh do display (ignorar o prefix
 
 | Mês | Fonte | Situação |
 |-----|-------|----------|
-| nov/2025 | fotos | extraído das fotos |
-| dez/2025 | fotos | extraído das fotos |
-| jan/2026 | fotos | extraído das fotos |
-| fev/2026 | fotos | extraído das fotos |
+| nov/2025 | fotos | 18 de 19 aptos (falta o 17) |
+| dez/2025 | — | **sem dados** |
+| jan/2026 | fotos | 18 de 19 aptos (falta o 17) |
+| fev/2026 | fotos | 18 de 19 aptos (falta o 17) |
 | mar/2026 | — | **sem dados** |
-| abr/2026 | fotos | extraído das fotos |
-| mai/2026 | fotos | extraído das fotos |
+| abr/2026 | fotos | 16 de 19 aptos (3 leituras descartadas — ver abaixo) |
+| mai/2026 | fotos | fechado |
 | jun/2026 | fotos + planilha | fechado |
 | jul/2026 | fotos + planilha | fechado |
 | ago/2026 | — | **sem dados** |
 | set/2026 | fotos + planilha | fechado |
 | out/2026 | fotos + planilha | fechado |
 | nov/2026 | — | **sem dados, nem fotos** |
-| dez/2026 | — | mês aberto, aguardando as leituras |
+| dez/2026 | — | mês aberto, aguardando as leituras no app |
+
+### Leituras descartadas (aba `Conferir` da planilha)
+
+Três leituras de abril/2026 vieram das fotos com valor impossível (menor que a do mês
+anterior). Ficaram fora dos totais para não gerar cobrança errada e estão listadas na
+aba **Conferir**, com o valor provável e a foto para checar:
+
+| Apto | Lido | Provável | Por quê |
+|-----:|-----:|---------:|---------|
+| 1 | 358 | 3580 | display `03958`; 358 seria menor que fev (3407) |
+| 3 | 416 | 1616 | foto desfocada; 416 seria menor que fev (1476) |
+| 20 | 7199 | 719 | mai marca 848; provável dígito fantasma no display |
+
+Apto 17 (ELO mecânico) não aparece nas fotos de nov/2025, jan/2026 e fev/2026 — o
+medidor só entra a partir de abril/2026.
+
 
 ## Estrutura
 

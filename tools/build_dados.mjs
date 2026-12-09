@@ -69,6 +69,22 @@ if (fs.existsSync(pastaExtracao)) {
   }
 }
 
+/* ---------- aplica exclusões de leituras duvidosas ---------- */
+
+const caminhoDuvidosos = path.join(raiz, "dados", "duvidosos.json");
+const duvidosos = fs.existsSync(caminhoDuvidosos)
+  ? JSON.parse(fs.readFileSync(caminhoDuvidosos, "utf8"))
+  : [];
+
+for (const d of duvidosos) {
+  const doMes = meses[d.mes];
+  if (!doMes) continue;
+  if (doMes[d.apto] !== undefined) {
+    delete doMes[d.apto];
+    avisos.push(`${d.mes} apto ${d.apto}: leitura ${d.lido} descartada (${d.motivo})`);
+  }
+}
+
 /* ---------- ordena e valida ---------- */
 
 const ordenados = {};
@@ -98,7 +114,8 @@ const historico = {
   tarifa: seed.tarifa || 0.95,
   apartamentos: APTOS,
   seriais: seed.seriais,
-  meses: ordenados
+  meses: ordenados,
+  duvidosos
 };
 
 fs.mkdirSync(path.join(raiz, "dados"), { recursive: true });

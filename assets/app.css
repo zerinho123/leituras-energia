@@ -404,6 +404,10 @@ button, input { font: inherit; color: inherit; }
   gap: 8px;
 }
 
+body.tem-foco .bottombar__acoes { display: none; }
+body.tem-foco { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+body.tem-foco .row input.leitura:focus { scroll-margin-bottom: 120px; }
+
 /* ---------- Botões ---------- */
 
 .btn {

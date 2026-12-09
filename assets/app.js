@@ -225,11 +225,10 @@
     el.totalReais.textContent = moeda.format(t.reais);
 
     renderAviso(t);
-    renderHistorico(t);
+    renderHistorico();
   }
 
   function renderAviso(t) {
-    var mensalAnterior = somarMes(mesAtual, -1);
     var temMesAnterior = Object.keys(estado.leituras[mesAtual] || {}).length > 0;
 
     if (!temMesAnterior) {
@@ -364,6 +363,24 @@
     // seleciona o número ao focar para digitar por cima, sem atraso (evita corrida com a digitação)
     try { input.setSelectionRange(0, input.value.length); } catch (e) {}
   }, true);
+
+  // com o teclado aberto, encolhe a barra de baixo para não cobrir a linha em edição
+  el.lista.addEventListener("focusin", function (ev) {
+    if (ev.target.closest(".leitura")) document.body.classList.add("tem-foco");
+  });
+
+  el.lista.addEventListener("focusout", function () {
+    document.body.classList.remove("tem-foco");
+  });
+
+  window.addEventListener("scroll", function () {
+    if (document.body.classList.contains("tem-foco")) {
+      var ativo = document.activeElement;
+      if (!ativo || !ativo.classList || !ativo.classList.contains("leitura")) {
+        document.body.classList.remove("tem-foco");
+      }
+    }
+  }, { passive: true });
 
   document.getElementById("btn-mes-ant").addEventListener("click", function () {
     mesAtual = somarMes(mesAtual, -1);
