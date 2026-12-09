@@ -74,8 +74,16 @@ Nos medidores Eletra Cronos, ler só o bloco de kWh do display (ignorar o prefix
 | ago/2026 | — | **sem dados** |
 | set/2026 | fotos + planilha | completo (cobre julho→setembro) |
 | out/2026 | planilha | completo |
-| nov/2026 | — | **sem dados, nem fotos** — buscar no WhatsApp ou no Drive |
+| nov/2026 | fotos + planilha | completo — 19 de 19 |
 | dez/2026 | — | mês aberto, aguardando as leituras |
+
+### Reconcílios de outubro/2026
+
+O dono confirmou três leituras de outubro que estavam diferentes no lançamento
+original: apto 2 = 3295 (era 3290), apto 8 = 2241 (era 2247) e apto 14 = 1891
+(era 1881). O histórico foi corrigido, então outubro fecha em 1.502 kWh e novembro
+em **1.499 kWh / R$ 1.424,05**. A soma dos dois meses não mudou — só a divisão.
+
 
 ### Como o ano de cada leitura é definido
 

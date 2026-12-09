@@ -25,7 +25,7 @@ MESES_PT = [
 ]
 
 MES_COBRANCA = "Dezembro"          # rótulo usado nas mensagens
-MES_REFERENCIA = "2026-10"         # última leitura lançada
+MES_REFERENCIA = "2026-11"         # última leitura lançada
 
 PASTAS_FOTOS = {
     "2025/novembro 2025": "2025-11",
