@@ -1,0 +1,20 @@
+#!/bin/sh
+# Auto-push: manda todo commit para o GitHub na hora.
+# Instalado por:  pwsh tools/instalar-hooks.ps1
+# Para desligar:  git config --unset core.hooksPath
+
+ramo=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+
+# nada a fazer em detached HEAD
+[ "$ramo" = "HEAD" ] && exit 0
+
+# sem remote configurado
+git remote get-url origin >/dev/null 2>&1 || exit 0
+
+if git push origin "$ramo" >/dev/null 2>&1; then
+  printf '\033[32m[auto-push]\033[0m %s enviado para o GitHub\n' "$ramo"
+else
+  printf '\033[33m[auto-push]\033[0m envio falhou (sem internet?) — rode "git push" depois\n'
+fi
+
+exit 0

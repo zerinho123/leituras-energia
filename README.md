@@ -119,6 +119,32 @@ python tools/gerar_planilha.py
 As leituras descartadas ficam em `dados/duvidosos.json` — para reincluir uma, apague
 a entrada e rode os dois comandos acima.
 
+## Auto-push
+
+Todo commit sobe sozinho para o GitHub. O hook está versionado em
+`.githooks/post-commit` e é ligado com:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\instalar-hooks.ps1
+```
+
+Isso vale para este repositório e para o das fotos (`H:\projeto\leituras-fotos`).
+Para desligar: `git config --unset core.hooksPath`.
+
+Se quiser que **qualquer alteração** vire commit e suba sozinha, sem você digitar nada:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\auto-commit.ps1
+```
+
+Ele varre a pasta a cada 30 segundos, e quando encontra mudança faz o commit e o push.
+Para deixar rodando sempre que o Windows ligar, crie um atalho na pasta de inicialização
+(`Win+R` → `shell:startup`) apontando para:
+
+```
+powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File "H:\projeto\leituras\tools\auto-commit.ps1"
+```
+
 ## Estrutura
 
 ```

@@ -11,3 +11,6 @@ __pycache__/
 
 # extrações temporárias de fotos
 _extracted/
+
+# pasta de entrega (cópia das fotos + planilha) — fica só no computador
+entrega/
